@@ -1,14 +1,19 @@
 from django.urls import path
+# Importamos include por si el proyecto escala
 from .views import (
-    CategoriasView, 
-    EvaluacionListView, 
+    CategoriasView,
+    EvaluacionListView,
     CrearEvaluacionView,
-    EvaluacionDetailView, 
+    EvaluacionDetailView,
     DashboardStatsView,
-    ReporteIndividualView, 
+    ReporteIndividualView,
     ReporteGeneralView,
-    ClimaBoliviaView
+    ClimaBoliviaView,
+    CompetenciasPersonalView,
 )
+
+# Definir el namespace ayuda a evitar conflictos con otras apps
+app_name = 'evaluaciones'
 
 urlpatterns = [
     # Gestión de Evaluaciones
@@ -22,10 +27,14 @@ urlpatterns = [
     # Dashboard y Estadísticas
     path('dashboard/stats/', DashboardStatsView.as_view(), name='dashboard-stats'),
     
+    # Análisis de Competencias (Machine Learning / Rendimiento)
+    path('competencias/<int:pk>/', CompetenciasPersonalView.as_view(), name='competencias-personal'),
+    
     # Reportes en PDF
     path('reporte/individual/<int:pk>/', ReporteIndividualView.as_view(), name='reporte-individual'),
     path('reporte/general/', ReporteGeneralView.as_view(), name='reporte-general'),
     
-   
+    # API Externa (Clima - Contexto para entrenamientos en exteriores)
     path('clima-bolivia/', ClimaBoliviaView.as_view(), name='clima-bolivia'),
+    
 ]

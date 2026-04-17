@@ -7,7 +7,7 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 
-from .models import CategoriaEvaluacion, Evaluacion
+from .models import CategoriaEvaluacion, Evaluacion, CriterioEvaluacion, DetalleEvaluacion
 from .serializers import CategoriaSerializer, EvaluacionSerializer, CrearEvaluacionSerializer
 from .reportes import reporte_individual, reporte_general
 
@@ -66,7 +66,7 @@ class DashboardStatsView(APIView):
         promedio = Evaluacion.objects.aggregate(avg=Avg('puntaje_total'))['avg']
         promedio_general = round(promedio, 1) if promedio else 0
 
-        # Conteo de niveles optimizado (Agregación en BD en lugar de bucle Python)
+        # Conteo de niveles optimizado
         niveles = Evaluacion.objects.aggregate(
             EXCELENTE=Count('id', filter=Q(puntaje_total__gte=85)),
             BUENO=Count('id', filter=Q(puntaje_total__gte=70, puntaje_total__lt=85)),
@@ -139,6 +139,7 @@ class ReporteGeneralView(APIView):
             content_type='application/pdf'
         )
 
+# --- Integración de API Externa ---
 
 class ClimaBoliviaView(APIView):
     permission_classes = [IsAuthenticated]
@@ -181,7 +182,47 @@ class ClimaBoliviaView(APIView):
                 "estado": "API externa consumida correctamente",
             })
 
-        except http_requests.exceptions.RequestException as e:
+        except http_requests.exceptions.RequestException:
             return Response({"error": "Error de conexión con el servicio de clima"}, status=503)
         except Exception as e:
             return Response({"error": str(e)}, status=500)
+
+# --- Nueva Vista de Competencias ---
+
+class CompetenciasPersonalView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, pk):
+        from personal.models import PersonalMilitar
+        
+        try:
+            personal = PersonalMilitar.objects.get(id=pk)
+        except PersonalMilitar.DoesNotExist:
+            return Response({'error': 'Personal no encontrado'}, status=404)
+
+        criterios = CriterioEvaluacion.objects.select_related('categoria').all()
+        competencias = []
+
+        for criterio in criterios:
+            promedio = DetalleEvaluacion.objects.filter(
+                evaluacion__personal=personal,
+                criterio=criterio
+            ).aggregate(avg=Avg('puntaje'))['avg']
+            
+            competencias.append({
+                'nombre':    criterio.nombre,
+                'categoria': criterio.categoria.nombre,
+                'puntaje':   round(promedio, 1) if promedio else 0,
+            })
+
+        ultima = Evaluacion.objects.filter(
+            personal=personal
+        ).order_by('-fecha').first()
+
+        return Response({
+            'personal':           str(personal),
+            'total_evaluaciones': Evaluacion.objects.filter(personal=personal).count(),
+            'ultima_evaluacion':  str(ultima.fecha) if ultima else None,
+            'puntaje_total':      ultima.puntaje_total if ultima else 0,
+            'competencias':       competencias,
+        })
