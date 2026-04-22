@@ -57,16 +57,13 @@ class DashboardStatsView(APIView):
     def get(self, request):
         from personal.models import PersonalMilitar
         
-        # Conteo de personal y evaluaciones del mes
         personal_activo = PersonalMilitar.objects.filter(estado='ACTIVO').count()
         mes_actual = date.today().month
         evaluaciones_mes = Evaluacion.objects.filter(fecha__month=mes_actual).count()
         
-        # Promedio general
         promedio = Evaluacion.objects.aggregate(avg=Avg('puntaje_total'))['avg']
         promedio_general = round(promedio, 1) if promedio else 0
 
-        # Conteo de niveles optimizado
         niveles = Evaluacion.objects.aggregate(
             EXCELENTE=Count('id', filter=Q(puntaje_total__gte=85)),
             BUENO=Count('id', filter=Q(puntaje_total__gte=70, puntaje_total__lt=85)),
@@ -76,7 +73,6 @@ class DashboardStatsView(APIView):
 
         alertas = niveles['CRITICO']
 
-        # Últimas 5 evaluaciones
         recientes = Evaluacion.objects.select_related('personal').order_by('-fecha')[:5]
         recientes_data = [
             {
@@ -187,7 +183,7 @@ class ClimaBoliviaView(APIView):
         except Exception as e:
             return Response({"error": str(e)}, status=500)
 
-# --- Nueva Vista de Competencias ---
+# --- Competencias por Personal ---
 
 class CompetenciasPersonalView(APIView):
     permission_classes = [IsAuthenticated]
@@ -226,3 +222,116 @@ class CompetenciasPersonalView(APIView):
             'puntaje_total':      ultima.puntaje_total if ultima else 0,
             'competencias':       competencias,
         })
+
+# ================================================================
+# VISTAS NUEVAS — SPRINT 4
+# ================================================================
+
+class HistorialProgresoView(APIView):
+    """
+    GET /api/evaluaciones/historial/{id}/
+    Retorna el historial cronológico de evaluaciones para el Canvas API.
+    Parámetros opcionales: ?meta=80  ?limite=10
+    """
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, pk):
+        from personal.models import PersonalMilitar
+        try:
+            personal = PersonalMilitar.objects.get(id=pk)
+        except PersonalMilitar.DoesNotExist:
+            return Response({'error': 'Personal no encontrado'}, status=404)
+
+        limite = int(request.query_params.get('limite', 20))
+        evaluaciones = Evaluacion.objects.filter(personal=personal).order_by('fecha')[:limite]
+
+        historial = []
+        for ev in evaluaciones:
+            nivel = 'EXCELENTE' if ev.puntaje_total >= 85 else \
+                    'BUENO'      if ev.puntaje_total >= 70 else \
+                    'REGULAR'    if ev.puntaje_total >= 50 else 'CRITICO'
+            historial.append({
+                'id':      ev.id,
+                'fecha':   str(ev.fecha),
+                'periodo': ev.periodo,
+                'puntaje': ev.puntaje_total,
+                'nivel':   nivel,
+            })
+
+        meta = float(request.query_params.get('meta', 75.0))
+        return Response({
+            'personal_id':     pk,
+            'personal_nombre': str(personal),
+            'historial':       historial,
+            'meta':            meta,
+        })
+
+
+class TecnicasMultimediaView(APIView):
+    """
+    GET /api/evaluaciones/tecnicas-multimedia/{id}/
+    Retorna las técnicas ordenadas por puntaje más débil (prioridad de aprendizaje).
+    """
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, pk):
+        from personal.models import PersonalMilitar
+        try:
+            personal = PersonalMilitar.objects.get(id=pk)
+        except PersonalMilitar.DoesNotExist:
+            return Response({'error': 'Personal no encontrado'}, status=404)
+
+        criterios = CriterioEvaluacion.objects.select_related('categoria').all()
+        tecnicas = []
+
+        for criterio in criterios:
+            promedio = DetalleEvaluacion.objects.filter(
+                evaluacion__personal=personal,
+                criterio=criterio
+            ).aggregate(avg=Avg('puntaje'))['avg']
+
+            puntaje = round(promedio, 1) if promedio else 0
+
+            tecnicas.append({
+                'criterio_id': criterio.id,
+                'nombre':      criterio.nombre,
+                'categoria':   criterio.categoria.nombre,
+                'puntaje':     puntaje,
+                'video_file':  'tecnica_general.mp4',
+                'prioridad':   puntaje < 60,
+            })
+
+        tecnicas.sort(key=lambda x: x['puntaje'])
+        return Response({'tecnicas': tecnicas})
+
+
+# Variable en memoria para la meta global (persiste mientras corre el servidor)
+_META_GLOBAL = {'valor': 75.0}
+
+class MetaDashboardView(APIView):
+    """
+    GET  /api/evaluaciones/meta/        → Lee la meta configurable
+    POST /api/evaluaciones/meta/        → Guarda nueva meta (solo ADMIN)
+    """
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        return Response({'meta': _META_GLOBAL['valor']})
+
+    def post(self, request):
+        if not request.user.is_staff:
+            return Response({'error': 'Solo admin'}, status=403)
+        _META_GLOBAL['valor'] = float(request.data.get('meta', 75.0))
+        return Response({'mensaje': 'Meta actualizada', 'meta': _META_GLOBAL['valor']})
+
+
+class VistaVistoMultimediaView(APIView):
+    """
+    POST /api/evaluaciones/multimedia/visto/
+    Registra que un video/técnica fue marcado como visto por el usuario.
+    """
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        # Aquí puedes extender la lógica para persistir en BD si lo necesitas
+        return Response({'status': 'visto'})
