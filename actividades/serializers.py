@@ -1,33 +1,38 @@
 from rest_framework import serializers
-from .models import Actividad, ParticipacionActividad
+from .models import Actividad, ParticipacionActividad, Anuncio, Horario
+from disciplinas.serializers import DisciplinaSerializer
 
+# ─── SERIALIZADOR DE PARTICIPACIÓN ───────────────────────────────
+class ParticipacionActividadSerializer(serializers.ModelSerializer):
+    cursante_nombre = serializers.ReadOnlyField(source='cursante.nombre_completo') # Ajustar según tu modelo PersonalMilitar
+
+    class Meta:
+        model = ParticipacionActividad
+        fields = '__all__'
+
+# ─── SERIALIZADOR DE ACTIVIDAD ───────────────────────────────────
 class ActividadSerializer(serializers.ModelSerializer):
-    disciplina_nombre = serializers.SerializerMethodField()
-    instructor_nombre = serializers.SerializerMethodField()
-    participaciones_count = serializers.SerializerMethodField()
+    # Opcional: para ver detalles de la disciplina en lugar de solo el ID
+    # disciplina_detalle = DisciplinaSerializer(source='disciplina', read_only=True)
+    participantes_count = serializers.IntegerField(source='participaciones.count', read_only=True)
 
     class Meta:
-        model  = Actividad  # Reemplazado None con el modelo Actividad
+        model = Actividad
         fields = '__all__'
 
-    def get_disciplina_nombre(self, obj):
-        return obj.disciplina.nombre if obj.disciplina else None
-
-    def get_instructor_nombre(self, obj):
-        return obj.instructor_responsable.get_full_name() if obj.instructor_responsable else None
-
-    def get_participaciones_count(self, obj):
-        # Cuenta cuántos militares están inscritos en esta actividad
-        return obj.participaciones.count()
-
-
-class ParticipacionSerializer(serializers.ModelSerializer):
-    cursante_nombre = serializers.SerializerMethodField()
+# ─── SERIALIZADOR DE ANUNCIO ─────────────────────────────────────
+class AnuncioSerializer(serializers.ModelSerializer):
+    creado_por_nombre = serializers.ReadOnlyField(source='creado_por.username')
 
     class Meta:
-        model  = ParticipacionActividad  # Reemplazado None con ParticipacionActividad
+        model = Anuncio
         fields = '__all__'
 
-    def get_cursante_nombre(self, obj):
-        # Retorna el nombre legible para el frontend
-        return f"{obj.cursante.apellido} {obj.cursante.nombre}"
+# ─── SERIALIZADOR DE HORARIO ─────────────────────────────────────
+class HorarioSerializer(serializers.ModelSerializer):
+    disciplina_nombre = serializers.ReadOnlyField(source='disciplina.nombre')
+    instructor_nombre = serializers.ReadOnlyField(source='instructor.username')
+
+    class Meta:
+        model = Horario
+        fields = '__all__'

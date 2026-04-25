@@ -20,6 +20,7 @@ SECRET_KEY = get_env('SECRET_KEY', 'django-insecure-default-key')
 DEBUG = True
 ALLOWED_HOSTS = ['*']
 
+# ─── APLICACIONES ────────────────────────────────────────────────
 DJANGO_APPS = [
     'django.contrib.admin',
     'django.contrib.auth',
@@ -43,10 +44,12 @@ LOCAL_APPS = [
     'meritos',       
     'bajas',         
     'actividades',   
+    'cursante',          # ← Nueva aplicación añadida
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
 
+# ─── MIDDLEWARE ──────────────────────────────────────────────────
 MIDDLEWARE = [
     'corsheaders.middleware.CorsMiddleware',
     'django.middleware.security.SecurityMiddleware',
@@ -78,6 +81,7 @@ TEMPLATES = [
 
 WSGI_APPLICATION = 'config.wsgi.application'
 
+# ─── BASE DE DATOS ───────────────────────────────────────────────
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.postgresql',
@@ -89,6 +93,7 @@ DATABASES = {
     }
 }
 
+# ─── VALIDACIÓN DE CONTRASEÑAS ───────────────────────────────────
 AUTH_PASSWORD_VALIDATORS = [
     {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator'},
     {'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator'},
@@ -96,18 +101,20 @@ AUTH_PASSWORD_VALIDATORS = [
     {'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator'},
 ]
 
+# ─── INTERNACIONALIZACIÓN ────────────────────────────────────────
 LANGUAGE_CODE = 'es-bo'
 TIME_ZONE = 'America/La_Paz'
 USE_I18N = True
 USE_TZ = True
 
+# ─── ARCHIVOS ESTÁTICOS ──────────────────────────────────────────
 STATIC_URL = 'static/'
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
-# Usuario personalizado
+# ─── CONFIGURACIÓN DE USUARIO Y SEGURIDAD ────────────────────────
 AUTH_USER_MODEL = 'usuarios.Usuario'
 
-# CORS — permite que React se conecte al backend
+# CORS — Conexión con Frontend (React/Vite)
 CORS_ALLOWED_ORIGINS = [
     'http://localhost:5173',
     'http://127.0.0.1:5173',
@@ -124,7 +131,7 @@ REST_FRAMEWORK = {
     ),
 }
 
-# JWT
+# JWT — Configuración de tokens
 SIMPLE_JWT = {
     'ACCESS_TOKEN_LIFETIME': timedelta(hours=8),
     'REFRESH_TOKEN_LIFETIME': timedelta(days=1),
